@@ -46,6 +46,17 @@ const (
 	// GitHubIssuesRepoEnv names the repository that owns the leaf issues closed
 	// by a consolidation PR (ci#813). It defaults to LinkedIssueRepo.
 	GitHubIssuesRepoEnv = "OPEN_CHAT_GITHUB_ISSUES_REPO"
+
+	// ForgejoTokenEnv / ForgejoRepoEnv / ForgejoAPIBaseEnv let the same
+	// consolidation runner work against a Forgejo instance. They are opt-in:
+	// when OPEN_CHAT_FORGEJO_REPO is set the client targets Forgejo instead of
+	// GitHub, so a mixed deployment keeps GitHub consolidation for the
+	// repositories that still live there.
+	ForgejoTokenEnv   = "OPEN_CHAT_FORGEJO_POST_TOKEN"
+	ForgejoRepoEnv    = "OPEN_CHAT_FORGEJO_REPO"
+	ForgejoAPIBaseEnv = "OPEN_CHAT_FORGEJO_API_BASE"
+	// ForgejoIssuesRepoEnv overrides the repository that owns the leaf issues.
+	ForgejoIssuesRepoEnv = "OPEN_CHAT_FORGEJO_ISSUES_REPO"
 )
 
 // GitHubAPIClient is the REST client used by the auto-consolidation runner.
@@ -57,6 +68,9 @@ type GitHubAPIClient struct {
 	IssuesRepo string
 	Token      string
 	HTTP       *http.Client
+	// Forgejo marks the client as talking to a Forgejo instance: it has no
+	// ruleset and check-runs API, and merges take a `Do` field.
+	Forgejo bool
 	// rules caches the base branch's ruleset-required contexts for the lifetime
 	// of the client, ie for one consolidation pass over many PRs (ci#683).
 	rules rulesetCache
@@ -93,10 +107,63 @@ func NewGitHubAPIClientFromEnv(repo string) (*GitHubAPIClient, error) {
 	}, nil
 }
 
+// NewConsolidationClientFromEnv builds a client for either GitHub or Forgejo.
+// OPEN_CHAT_FORGEJO_REPO opts the deployment into the Forgejo path; otherwise the
+// GitHub client is built exactly as before.
+func NewConsolidationClientFromEnv(repo string) (*GitHubAPIClient, error) {
+	if strings.TrimSpace(os.Getenv(ForgejoRepoEnv)) != "" {
+		return newForgejoClientFromEnv(repo)
+	}
+	return NewGitHubAPIClientFromEnv(repo)
+}
+
+// newForgejoClientFromEnv builds the Forgejo client: same interface, Forgejo
+// API base and credential, and the provider flag that switches the few endpoint
+// differences (no rulesets/check-runs, `Do` on merge, no auto-approve dispatch).
+func newForgejoClientFromEnv(repo string) (*GitHubAPIClient, error) {
+	token := firstNonEmpty(
+		os.Getenv(ForgejoTokenEnv),
+		os.Getenv(GitHubTokenEnv),
+		os.Getenv(GitHubTokenFallbackEnv),
+		os.Getenv(GitHubTokenEnvLegacy),
+	)
+	if strings.TrimSpace(token) == "" {
+		return nil, nil
+	}
+	if strings.TrimSpace(repo) == "" {
+		repo = strings.TrimSpace(os.Getenv(ForgejoRepoEnv))
+	}
+	if strings.TrimSpace(repo) == "" {
+		return nil, nil
+	}
+	base := strings.TrimSpace(os.Getenv(ForgejoAPIBaseEnv))
+	if base == "" {
+		base = "https://git.msgmate.io/api/v1"
+	}
+	return &GitHubAPIClient{
+		BaseURL:    strings.TrimRight(base, "/"),
+		Repo:       strings.TrimSpace(repo),
+		IssuesRepo: firstNonEmpty(os.Getenv(ForgejoIssuesRepoEnv), LinkedIssueRepo),
+		Token:      token,
+		HTTP:       &http.Client{Timeout: 30 * time.Second},
+		Forgejo:    true,
+	}, nil
+}
+
 // RepoFromEnv returns the `owner/name` repository configured by the deployment
 // environment (`OPEN_CHAT_GITHUB_REPO`), or an empty string.
 func GitHubRepoFromEnv() string {
 	return strings.TrimSpace(os.Getenv(GitHubRepoEnv))
+}
+
+// ConsolidationRepoFromEnv returns the opt-in Forgejo repository when set, else
+// the GitHub repository. It is the repository the auto-consolidation policy
+// falls back to when the agent does not pin one.
+func ConsolidationRepoFromEnv() string {
+	if repo := strings.TrimSpace(os.Getenv(ForgejoRepoEnv)); repo != "" {
+		return repo
+	}
+	return GitHubRepoFromEnv()
 }
 
 // ConsolidationClient is the capability set the runner needs. It is an
@@ -347,9 +414,26 @@ func (c *GitHubAPIClient) ListOpenConsolidations(ctx context.Context, branchPref
 // this call created it.
 func (c *GitHubAPIClient) EnsureConsolidationPullRequest(ctx context.Context, branch, base, title, body string) (int, bool, error) {
 	var existing []githubPullRequest
-	path := fmt.Sprintf("/repos/%s/pulls?state=open&head=%s:%s&base=%s&per_page=10", c.Repo, c.repoOwner(), url.QueryEscape(branch), url.QueryEscape(base))
-	if err := c.request(ctx, http.MethodGet, path, nil, &existing); err != nil {
-		return 0, false, err
+	if c.Forgejo {
+		// Forgejo ignores GitHub's `head=owner:branch` filter and would return
+		// every open pull request; filter client-side so a refresh can never
+		// rewrite an unrelated PR.
+		path := fmt.Sprintf("/repos/%s/pulls?state=open&per_page=100", c.Repo)
+		if err := c.request(ctx, http.MethodGet, path, nil, &existing); err != nil {
+			return 0, false, err
+		}
+		filtered := existing[:0]
+		for _, pr := range existing {
+			if pr.Head.Ref == branch && pr.Base.Ref == base {
+				filtered = append(filtered, pr)
+			}
+		}
+		existing = filtered
+	} else {
+		path := fmt.Sprintf("/repos/%s/pulls?state=open&head=%s:%s&base=%s&per_page=10", c.Repo, c.repoOwner(), url.QueryEscape(branch), url.QueryEscape(base))
+		if err := c.request(ctx, http.MethodGet, path, nil, &existing); err != nil {
+			return 0, false, err
+		}
 	}
 	if len(existing) > 0 {
 		number := existing[0].Number
@@ -394,6 +478,12 @@ func (c *GitHubAPIClient) EnsureLabels(ctx context.Context, number int, labels [
 // the required approving review is posted by the reviewer identity once the
 // required PR CI run succeeded.
 func (c *GitHubAPIClient) RequestAutoApprove(ctx context.Context, number int) error {
+	if c.Forgejo {
+		// The auto-approve workflow lives in the private CI repository and the
+		// trunk ruleset only guards `main`; a `dev` consolidation PR merges
+		// without an approval, so there is nothing to dispatch.
+		return nil
+	}
 	payload := map[string]interface{}{
 		"ref": "main",
 		"inputs": map[string]string{
@@ -410,6 +500,12 @@ func (c *GitHubAPIClient) MergePullRequest(ctx context.Context, number int) erro
 	payload := map[string]interface{}{
 		"merge_method": "merge",
 		"commit_title": fmt.Sprintf("chore(consolidate): fold ready PRs into main (#%d)", number),
+	}
+	if c.Forgejo {
+		// Forgejo's merge endpoint requires its own `Do` field; GitHub ignores
+		// unknown JSON fields, so one body can serve both.
+		payload["Do"] = "merge"
+		payload["MergeTitleField"] = fmt.Sprintf("chore(consolidate): fold ready PRs into main (#%d)", number)
 	}
 	return c.request(ctx, http.MethodPut, fmt.Sprintf("/repos/%s/pulls/%d/merge", c.Repo, number), payload, nil)
 }
@@ -453,6 +549,9 @@ func (c *GitHubAPIClient) CloseIssue(ctx context.Context, number int, comment st
 
 // EnsureRollupIssue maintains the single consolidation tracker issue (ci#415).
 func (c *GitHubAPIClient) EnsureRollupIssue(ctx context.Context, title, body string) error {
+	if c.Forgejo {
+		return c.ensureRollupIssueForgejo(ctx, title, body)
+	}
 	query := url.QueryEscape(fmt.Sprintf("repo:%s is:issue is:open in:title %q", c.Repo, title))
 	var found struct {
 		Items []struct {
@@ -464,6 +563,29 @@ func (c *GitHubAPIClient) EnsureRollupIssue(ctx context.Context, title, body str
 	}
 	if len(found.Items) > 0 {
 		return c.request(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues/%d/comments", c.Repo, found.Items[0].Number), map[string]interface{}{"body": body}, nil)
+	}
+	return c.request(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues", c.Repo), map[string]interface{}{"title": title, "body": body}, nil)
+}
+
+// ensureRollupIssueForgejo maintains the tracker issue without GitHub's search
+// syntax: list the open issues and match the exact title client-side.
+func (c *GitHubAPIClient) ensureRollupIssueForgejo(ctx context.Context, title, body string) error {
+	var issues []struct {
+		Number      int    `json:"number"`
+		Title       string `json:"title"`
+		PullRequest *struct {
+			URL string `json:"url"`
+		} `json:"pull_request"`
+	}
+	path := fmt.Sprintf("/repos/%s/issues?state=open&type=issues&per_page=100", c.Repo)
+	if err := c.request(ctx, http.MethodGet, path, nil, &issues); err != nil {
+		return err
+	}
+	for _, issue := range issues {
+		if issue.PullRequest != nil || strings.TrimSpace(issue.Title) != strings.TrimSpace(title) {
+			continue
+		}
+		return c.request(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues/%d/comments", c.Repo, issue.Number), map[string]interface{}{"body": body}, nil)
 	}
 	return c.request(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues", c.Repo), map[string]interface{}{"title": title, "body": body}, nil)
 }
