@@ -11,7 +11,7 @@ import (
 // supply its own client. The default builds the REST client from the process
 // environment and returns (nil, nil) when nothing is configured.
 var ConsolidationClientFactory = func(repo string) (ConsolidationClient, error) {
-	client, err := NewGitHubAPIClientFromEnv(repo)
+	client, err := NewConsolidationClientFromEnv(repo)
 	if err != nil || client == nil {
 		return nil, err
 	}

@@ -271,6 +271,11 @@ func (c *GitHubAPIClient) branchCheckStates(ctx context.Context, branch, sha str
 	if strings.TrimSpace(sha) == "" {
 		return states, fmt.Errorf("empty head sha")
 	}
+	if c.Forgejo {
+		// No ruleset API: report "unknown" so the caller falls back to the
+		// combined commit status, which is authoritative on Forgejo.
+		return states, nil
+	}
 	required, known, err := c.requiredStatusChecksCached(ctx, branch)
 	if err != nil {
 		return states, err
@@ -323,7 +328,13 @@ func (c *GitHubAPIClient) commitChecks(ctx context.Context, sha string) ([]check
 	}
 	path := fmt.Sprintf("/repos/%s/commits/%s/check-runs?per_page=100", c.Repo, url.PathEscape(sha))
 	if err := c.request(ctx, http.MethodGet, path, nil, &runs); err != nil {
-		return nil, nil, err
+		// Forgejo has no check-runs API; its combined commit status is the only
+		// source of truth there, so continue with an empty run list instead of
+		// failing the pass.
+		if !c.Forgejo {
+			return nil, nil, err
+		}
+		runs.CheckRuns = nil
 	}
 	facts := make([]checkRunFact, 0, len(runs.CheckRuns))
 	for _, run := range runs.CheckRuns {
