@@ -1,7 +1,7 @@
 # Open-Chat Community Coder Integration
 
 A thinned-down, publicly available coding agent integration for
-[Open-Chat](https://github.com/msgmate-io/open-chat-go).
+[Open-Chat](https://git.msgmate.io/open-chat/open-chat-go).
 
 It is the public sibling of the private `msgmate_coder` integration and shares
 the coder turn hooks and policy with it through the public `coder` library in

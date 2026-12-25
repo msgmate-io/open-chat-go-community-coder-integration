@@ -11,7 +11,7 @@ func TestNormalizeRepo(t *testing.T) {
 		// already canonical
 		"msgmate-io/open-chat-go": "msgmate-io/open-chat-go",
 		// https clone URL, with and without the .git suffix
-		"https://github.com/msgmate-io/open-chat-go.git": "msgmate-io/open-chat-go",
+		"https://git.msgmate.io/open-chat/open-chat-go.git": "open-chat/open-chat-go",
 		"https://gitlab.com/group/sub/repo":              "sub/repo",
 		// scp-style ssh remote
 		"git@github.com:msgmate-io/open-chat-go.git": "msgmate-io/open-chat-go",

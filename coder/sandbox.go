@@ -9,7 +9,7 @@ import "strings"
 
 const (
 	sandboxGoBinDir            = "/usr/local/go/bin"
-	sandboxPrivateModuleOrg    = "github.com/msgmate-io/*"
+	sandboxPrivateModuleOrg    = "git.msgmate.io/*"
 	sandboxProfileSetupCommand = "development/scripts/build_tools.sh >/dev/null && $(development/scripts/build_tools.sh) prepare --profile full-ci"
 	sandboxToolPrefix          = "coder_"
 )

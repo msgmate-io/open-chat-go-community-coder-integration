@@ -34,8 +34,10 @@ const (
 	// WorkspaceGoBinDir is where the sandbox image installs the Go toolchain.
 	WorkspaceGoBinDir = "/usr/local/go/bin"
 	// WorkspaceGoPrivateNamespace are the module paths that must be resolved
-	// straight from git instead of the public module proxy.
-	WorkspaceGoPrivateNamespace = "github.com/msgmate-io/*"
+	// straight from git instead of the public module proxy. Every project module
+	// (public `open-chat` and private `msgmate-io`) now lives under the
+	// self-hosted Forgejo host.
+	WorkspaceGoPrivateNamespace = "git.msgmate.io/*"
 	// WorkspacePreflightMarker prefixes every status line the rendered script
 	// prints, so a later `coder_bash` batch can be classified without scraping
 	// unrelated build output.
@@ -113,8 +115,10 @@ var workspaceReasonMarkers = []struct {
 		reason: WorkspacePrivateModuleUnresolved,
 		markers: []string{
 			"module lookup disabled",
-			"could not read username for 'https://github.com'",
+			"could not read username for 'https://git.msgmate.io'",
 			"terminal prompts disabled",
+			"no required module provides package git.msgmate.io",
+			"could not read username for 'https://github.com'",
 			"no required module provides package github.com/msgmate-io",
 			"is not in std",
 			"unrecognized import path",

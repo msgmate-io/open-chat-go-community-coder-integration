@@ -316,7 +316,7 @@ func DevSetupScript(spec DevSetupSpec) string {
 		if name == "" {
 			continue
 		}
-		lines = append(lines, `[ -d `+name+` ] || git clone --depth 1 https://github.com/`+repo+`.git `+name)
+		lines = append(lines, `[ -d `+name+` ] || git clone --depth 1 `+ForgeRepoURL(repo)+`.git `+name)
 	}
 	// ci#739: bootstrap the integration manager through its own entry point.
 	// The previous inline `[ -d development/build-tools ]` gate silently skipped

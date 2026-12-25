@@ -73,8 +73,8 @@ func TestGitRemoteForRepo(t *testing.T) {
 	}{
 		{name: "empty", in: "", want: ""},
 		{name: "single segment is not a repo", in: "open-chat-go-ci", want: ""},
-		{name: "owner/name slug", in: "msgmate-io/open-chat-go", want: "https://github.com/msgmate-io/open-chat-go.git"},
-		{name: "https remote passes through", in: "https://github.com/msgmate-io/open-chat-go.git", want: "https://github.com/msgmate-io/open-chat-go.git"},
+		{name: "owner/name slug", in: "msgmate-io/open-chat-go", want: "https://git.msgmate.io/open-chat/open-chat-go.git"},
+		{name: "https remote passes through", in: "https://git.msgmate.io/open-chat/open-chat-go.git", want: "https://git.msgmate.io/open-chat/open-chat-go.git"},
 		{name: "ssh scp remote passes through", in: "git@github.com:msgmate-io/open-chat-go.git", want: "git@github.com:msgmate-io/open-chat-go.git"},
 	}
 	for _, testCase := range cases {
@@ -155,7 +155,7 @@ func TestBindAutoSandboxRepoBindsRequestedRepository(t *testing.T) {
 		t.Fatal("expected the binding to report a change")
 	}
 	workspace := bound[AutoSandboxToolInitKey].(map[string]interface{})
-	if workspace[AutoSandboxGitRepoInput] != "https://github.com/msgmate-io/open-chat-go-ci.git" {
+	if workspace[AutoSandboxGitRepoInput] != "https://git.msgmate.io/msgmate-io/open-chat-go-ci.git" {
 		t.Fatalf("unexpected git_repo: %#v", workspace[AutoSandboxGitRepoInput])
 	}
 	// unchanged inputs must survive the copy
@@ -174,16 +174,16 @@ func TestBindAutoSandboxRepoBindsRequestedRepository(t *testing.T) {
 }
 
 func TestBindAutoSandboxRepoReplacesBotDefaultCheckout(t *testing.T) {
-	toolInit := autoSandboxToolInit("https://github.com/msgmate-io/open-chat-go.git", true)
+	toolInit := autoSandboxToolInit("https://git.msgmate.io/open-chat/open-chat-go.git", true)
 	bound, changed := BindAutoSandboxRepo(toolInit, "msgmate-io/open-chat-go-ci")
 	if !changed {
 		t.Fatal("expected the bot-default checkout to be replaced")
 	}
-	if got := AutoSandboxToolInitRepo(bound); got != "https://github.com/msgmate-io/open-chat-go-ci.git" {
+	if got := AutoSandboxToolInitRepo(bound); got != "https://git.msgmate.io/msgmate-io/open-chat-go-ci.git" {
 		t.Fatalf("git_repo = %q", got)
 	}
 	// the caller's map is untouched
-	if got := AutoSandboxToolInitRepo(toolInit); got != "https://github.com/msgmate-io/open-chat-go.git" {
+	if got := AutoSandboxToolInitRepo(toolInit); got != "https://git.msgmate.io/open-chat/open-chat-go.git" {
 		t.Fatalf("caller tool_init was mutated: %q", got)
 	}
 }
@@ -218,7 +218,7 @@ func TestBindAutoSandboxRepoLeavesConfigUntouched(t *testing.T) {
 func TestWithAutoSandboxRepoConfigLevel(t *testing.T) {
 	config := autoSandboxConfig("", "true")
 	bound := WithAutoSandboxRepo(config, "msgmate-io/open-chat-go")
-	if got, want := autoSandboxRepo(t, bound), "https://github.com/msgmate-io/open-chat-go.git"; got != want {
+	if got, want := autoSandboxRepo(t, bound), "https://git.msgmate.io/open-chat/open-chat-go.git"; got != want {
 		t.Fatalf("git_repo = %q, want %q", got, want)
 	}
 	// unrelated config keys are preserved

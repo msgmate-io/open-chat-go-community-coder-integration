@@ -13,8 +13,8 @@ package communitycoder
 import (
 	"context"
 
-	"github.com/msgmate-io/go-integration-interface/integrationinterface"
-	"github.com/msgmate-io/open-chat-go-community-coder-integration/coder"
+	"git.msgmate.io/open-chat/open-chat-go-community-coder-integration/coder"
+	"git.msgmate.io/open-chat/open-chat-go-integration-interface/integrationinterface"
 )
 
 // ChatBackendName is the shared-config `chat_backend` value that marks a chat

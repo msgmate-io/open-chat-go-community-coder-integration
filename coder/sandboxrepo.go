@@ -61,9 +61,10 @@ func tagValueWithPrefix(tags []string, prefix string) string {
 
 // GitRemoteForRepo renders a repository reference as a clone remote. An
 // explicit URL or scp-style remote is passed through unchanged, a bare
-// `owner/name` slug is expanded to its GitHub remote (the host the coder bots
-// work against), and a value that names no usable repository is reported as ""
-// so callers leave the configured default checkout alone instead of cloning a
+// `owner/name` slug is expanded to its clone URL on the project forge
+// (git.msgmate.io, with the public/private org resolved from the repository
+// name), and a value that names no usable repository is reported as "" so
+// callers leave the configured default checkout alone instead of cloning a
 // guess.
 func GitRemoteForRepo(value string) string {
 	trimmed := strings.TrimSpace(value)
@@ -77,7 +78,7 @@ func GitRemoteForRepo(value string) string {
 	if repo == "" {
 		return ""
 	}
-	return "https://github.com/" + repo + ".git"
+	return ForgeRepoURL(repo) + ".git"
 }
 
 // AutoSandboxToolInitRepo returns the clone target already declared by the given

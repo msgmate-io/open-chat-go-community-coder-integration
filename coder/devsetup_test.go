@@ -69,8 +69,8 @@ func TestDevSetupRoundTrip(t *testing.T) {
 // TestDevSetupRepoForInteractionNormalizes checks that the interaction repo
 // (explicit override wins over the effective config) is normalized to owner/name.
 func TestDevSetupRepoForInteractionNormalizes(t *testing.T) {
-	overrides := map[string]interface{}{"git_repo": "https://github.com/msgmate-io/open-chat-go.git"}
-	if got := DevSetupRepoForInteraction(nil, nil, nil, overrides); got != "msgmate-io/open-chat-go" {
+	overrides := map[string]interface{}{"git_repo": "https://git.msgmate.io/open-chat/open-chat-go.git"}
+	if got := DevSetupRepoForInteraction(nil, nil, nil, overrides); got != "open-chat/open-chat-go" {
 		t.Fatalf("expected normalized repository, got %q", got)
 	}
 	if got := DevSetupRepoForInteraction(nil, []string{"repo:msgmate-io/open-chat-go-ci"}, nil, nil); got != "msgmate-io/open-chat-go-ci" {
