@@ -16,7 +16,7 @@ import (
 // repoURLHosts are the hosts a repository URL in a GitHub event may point at;
 // the parse only needs to drop the host, so a short list keeps the decoder from
 // treating an arbitrary URL as a repository.
-var repoURLHosts = []string{"github.com", "www.github.com", "api.github.com"}
+var repoURLHosts = []string{"git.msgmate.io", "github.com", "www.github.com", "api.github.com"}
 
 // repositoryObjectRepo resolves `owner/name` from the `repository` object of a
 // GitHub event: `full_name` when present, otherwise `name` combined with

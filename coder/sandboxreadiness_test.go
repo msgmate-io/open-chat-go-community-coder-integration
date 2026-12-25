@@ -48,7 +48,7 @@ func TestSandboxPrivateModuleEnvHasNoSecrets(t *testing.T) {
 }
 
 func TestSandboxPrivateModuleHintDetectsUnmaterializedWorkspace(t *testing.T) {
-	hint, ok := SandboxPrivateModuleHint("go: github.com/msgmate-io/open-chat-go-ci/integrations: module lookup disabled by GOPRIVATE=github.com/msgmate-io/*")
+	hint, ok := SandboxPrivateModuleHint("go: git.msgmate.io/msgmate-io/open-chat-go-ci/integrations: module lookup disabled by GOPRIVATE=github.com/msgmate-io/*")
 	if !ok {
 		t.Fatal("expected the module lookup failure to be recognised")
 	}

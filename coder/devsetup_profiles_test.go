@@ -47,7 +47,7 @@ func TestDevSetupSpecForRepoPrefersPerRepoProfile(t *testing.T) {
 	}
 	cases := map[string]string{
 		"msgmate-io/open-chat-go-ci":                            "full-ci",
-		"https://github.com/msgmate-io/open-chat-go-mobile.git": "full-android",
+		"https://git.msgmate.io/msgmate-io/open-chat-go-mobile.git": "full-android",
 		"msgmate-io/open-chat-go":                               "core-only",
 		"msgmate-io/open-chat-go-build-tools":                   "core-only",
 		"msgmate-io/other-repo":                                 "full-development",

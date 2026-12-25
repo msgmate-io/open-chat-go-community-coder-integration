@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/msgmate-io/go-integration-interface/integrationinterface"
+	"git.msgmate.io/open-chat/open-chat-go-integration-interface/integrationinterface"
 )
 
 // Public contract keys shared with the coder tools and the core's auto-sandbox

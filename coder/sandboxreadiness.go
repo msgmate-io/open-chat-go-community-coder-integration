@@ -15,7 +15,7 @@ import "strings"
 //     (`openchat-integrations setup/sync --profile …`) and the private ones
 //     live in a private repository, so a plain `go test` fails with "module
 //     lookup disabled" / "no required module provides package
-//     github.com/msgmate-io/…" and the agent misreads it as a code defect
+//     git.msgmate.io/…" and the agent misreads it as a code defect
 //     instead of an unconfigured workspace.
 //
 // This file is the single source of truth for the resulting guidance and for
@@ -30,9 +30,10 @@ const (
 	SandboxDevBinDir = "/dev_bin"
 	// SandboxGoPathBinDir holds `go install`ed binaries of the sandbox user.
 	SandboxGoPathBinDir = "/go/bin"
-	// SandboxPrivateModuleOrg is the GitHub org owning the private integration
-	// modules (and the private profile manifest).
-	SandboxPrivateModuleOrg = "github.com/msgmate-io/*"
+	// SandboxPrivateModuleOrg is the Forgejo host owning the private and public
+	// integration modules (and the private profile manifest). Every project module
+	// resolves from `git.msgmate.io` directly, never through the public proxy.
+	SandboxPrivateModuleOrg = "git.msgmate.io/*"
 	// SandboxProfileSetupCommand materializes the integration checkouts, the
 	// private manifest mirror, `backend/go.work` and `imports_gen` that the Go
 	// workspace and the private modules are resolved from. `backend/go.work` is
